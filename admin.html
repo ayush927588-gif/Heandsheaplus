@@ -34,8 +34,40 @@
  async function loadBookings(){msg('bookingsMessage','Loading bookings…');$('bookingTable').innerHTML='';const {data,error}=await db.from('bookings').select('*').order('created_at',{ascending:false});if(error){msg('bookingsMessage','Could not load bookings: '+error.message);return;}if(!data?.length){msg('bookingsMessage','No bookings received yet.');return;}msg('bookingsMessage',`${data.length} booking request(s)`);$('bookingTable').innerHTML=`<table><thead><tr><th>Customer</th><th>Service</th><th>Branch</th><th>Date / time</th><th>Note</th><th>Status</th></tr></thead><tbody>${data.map(x=>`<tr><td>${esc(x.name)}<br>${esc(x.phone)}</td><td>${esc(x.category)}<br>${esc(x.service)}</td><td>${esc(x.branch)}</td><td>${esc(x.booking_date)}<br>${esc(x.booking_time)}</td><td>${esc(x.note)}</td><td>${esc(x.status||'New')}</td></tr>`).join('')}</tbody></table>`;}
  async function loadServices(){msg('servicesMessage','Loading services…');$('servicesTable').innerHTML='';const {data,error}=await db.from('services').select('*').order('sort_order').order('name');if(error){msg('servicesMessage','Could not load services: '+error.message);return;}serviceCache=data||[];if(!serviceCache.length){msg('servicesMessage','No services found. Add the first service above.');return;}msg('servicesMessage',`${serviceCache.length} service(s)`);$('servicesTable').innerHTML=`<table><thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Visibility</th><th>Actions</th></tr></thead><tbody>${serviceCache.map((s,i)=>`<tr><td><b>${esc(s.name)}</b><br><span class="small">${esc(s.description)}</span></td><td>${esc(s.category)}</td><td>₹${esc(s.price)}</td><td>${s.is_active?'Active':'Hidden'}</td><td><div class="service-actions"><button type="button" class="secondary" data-edit="${i}">Edit</button><button type="button" class="danger" data-delete="${i}">Delete</button></div></td></tr>`).join('')}</tbody></table>`;}
  $('servicesTable').addEventListener('click',async e=>{const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(edit){const s=serviceCache[Number(edit.dataset.edit)];$('serviceId').value=s.id;$('serviceName').value=s.name;$('serviceCategory').value=s.category;$('servicePrice').value=s.price;$('serviceImage').value=s.image_url||'';$('serviceDescription').value=s.description||'';$('serviceName').focus();}if(del){const s=serviceCache[Number(del.dataset.delete)];if(!confirm(`Delete “${s.name}”?`))return;const {error}=await db.from('services').delete().eq('id',s.id);if(error){msg('servicesMessage','Delete failed: '+error.message);return;}await loadServices();}});
- $('serviceForm').onsubmit=async e=>{e.preventDefault();if(!(await authorised())){await verifySession();return;}const id=$('serviceId').value;const payload={name:$('serviceName').value.trim(),category:$('serviceCategory').value,price:Number($('servicePrice').value),description:$('serviceDescription').value.trim(),image_url:$('serviceImage').value.trim()||null,is_active:true,sort_order:id?(serviceCache.find(x=>String(x.id)===id)?.sort_order||0):serviceCache.length};if(!payload.name||!Number.isFinite(payload.price)||payload.price<0){msg('servicesMessage','Enter a valid service name and price.');return;}const result=id?await db.from('services').update(payload).eq('id',id):await db.from('services').insert(payload);if(result.error){msg('servicesMessage','Save failed: '+result.error.message);return;}msg('servicesMessage','Service saved successfully.');$('serviceForm').reset();$('serviceId').value='';await loadServices();};
- $('clearService').onclick=()=>{$('serviceForm').reset();$('serviceId').value='';};$('refreshBookings').onclick=loadBookings;$('refreshServices').onclick=loadServices;
+ $('serviceForm').onsubmit=async e=>{
+ e.preventDefault();
+ try {
+  if(!(await authorised())){
+   msg('servicesMessage','Admin verification failed. Please check your admin permissions in Supabase.');
+   return;
+  }
+  const id=$('serviceId').value;
+  const payload={
+   name:$('serviceName').value.trim(),
+   category:$('serviceCategory').value,
+   price:Number($('servicePrice').value),
+   description:$('serviceDescription').value.trim(),
+   image_url:$('serviceImage').value.trim()||null,
+   is_active:true,
+   sort_order:id?(serviceCache.find(x=>String(x.id)===id)?.sort_order||0):serviceCache.length
+  };
+  if(!payload.name||!Number.isFinite(payload.price)||payload.price<0){
+   msg('servicesMessage','Enter a valid service name and price.');
+   return;
+  }
+  const result=id
+   ?await db.from('services').update(payload).eq('id',id)
+   :await db.from('services').insert(payload);
+  if(result.error)throw result.error;
+  msg('servicesMessage','Service saved successfully!');
+  $('serviceForm').reset();
+  $('serviceId').value='';
+  await loadServices();
+ } catch(err) {
+  msg('servicesMessage','Save failed: '+(err.message||String(err)));
+ }
+};
+$('clearService').onclick=()=>{$('serviceForm').reset();$('serviceId').value='';};$('refreshBookings').onclick=loadBookings;$('refreshServices').onclick=loadServices;
 
  async function contentPage(){return $('editPage').value;}
  const preview=$('sitePreview');
