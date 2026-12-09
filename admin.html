@@ -183,8 +183,6 @@ $('uploadHeaderImage').addEventListener('click', async () => {
     page:page,
     selector:selector,
     value:value,
-    textvalue:JSON.stringify(value),
-    image_url:value.background||value.src||null,
     updated_by:user?.id
   },{onConflict:'key'});
 
