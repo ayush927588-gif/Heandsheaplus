@@ -24,10 +24,16 @@
     const { data, error } = await db.rpc('is_salon_admin');
     return !error && data === true;
   }
+function renderCurrent() {
+  if (typeof renderServices === 'function') {
+    renderServices();
+  }
 
-  function renderCurrent() {
-    if (typeof renderServices === 'function' && document.getElementById('serviceGrid')) renderServices();
-    if (typeof renderAdminServices === 'function' && document.getElementById('adminServices')) renderAdminServices();
+  if (typeof renderAdminServices === 'function' &&
+      document.getElementById('adminServices')) {
+    renderAdminServices();
+  }
+
   }
 
   async function refreshPublic() {
