@@ -150,8 +150,55 @@ $('uploadHeaderImage').addEventListener('click', async () => {
     msg('headerUploadMessage', 'Upload failed: ' + err.message);
   }
 });
-  $('saveContent').onclick=async()=>{if(!(await authorised())){await verifySession();return;}const selector=$('contentSelector').value;if(!selector){msg('contentMessage','Select an element in the preview first.');return;}const value={};if($('contentText').value.trim())value.text=$('contentText').value; if($('contentSrc').value.trim())value.src=$('contentSrc').value.trim();if($('contentHref').value.trim())value.href=$('contentHref').value.trim();if($('contentAlt').value.trim())value.alt=$('contentAlt').value.trim();if($('contentBackground').value.trim())value.background=$('contentBackground').value.trim();if(!Object.keys(value).length){msg('contentMessage','Enter at least one change to save.');return;}const {error}=await db.from('site_content').upsert({page:$('editPage').value,selector,value,updated_by:(await db.auth.getUser()).data.user?.id},{onConflict:'page,selector'});if(error){msg('contentMessage','Save failed: '+error.message+' — run the site-content SQL migration first.');return;}msg('contentMessage','Saved to Supabase. Reloading the preview…');await loadContentList();const page=$('editPage').value;preview.src=page+(page.includes('?')?'&':'?')+'content_refresh='+Date.now();};
- document.querySelector('[data-panel="contentPanel"]').addEventListener('click',()=>{if(!preview.src||preview.src==='about:blank')preview.src=$('editPage').value;loadContentList();});
+  $('saveContent').onclick=async()=>{
+  if(!(await authorised())){
+    await verifySession();
+    return;
+  }
+
+  const page=$('editPage').value;
+  const selector=$('contentSelector').value;
+
+  if(!selector){
+    msg('contentMessage','Select an element in the preview first.');
+    return;
+  }
+
+  const value={};
+  if($('contentText').value.trim()) value.text=$('contentText').value;
+  if($('contentSrc').value.trim()) value.src=$('contentSrc').value.trim();
+  if($('contentHref').value.trim()) value.href=$('contentHref').value.trim();
+  if($('contentAlt').value.trim()) value.alt=$('contentAlt').value.trim();
+  if($('contentBackground').value.trim()) value.background=$('contentBackground').value.trim();
+
+  if(!Object.keys(value).length){
+    msg('contentMessage','Enter at least one change to save.');
+    return;
+  }
+
+  const user=(await db.auth.getUser()).data.user;
+
+  const {error}=await db.from('site_content').upsert({
+    key:page+'::'+selector,
+    page:page,
+    selector:selector,
+    value:value,
+    textvalue:JSON.stringify(value),
+    image_url:value.background||value.src||null,
+    updated_by:user?.id
+  },{onConflict:'key'});
+
+  if(error){
+    msg('contentMessage','Save failed: '+error.message);
+    return;
+  }
+
+  msg('contentMessage','Saved successfully! Reloading preview…');
+  await loadContentList();
+
+  preview.src=page+'?content_refresh='+Date.now();
+};
+  document.querySelector('[data-panel="contentPanel"]').addEventListener('click',()=>{if(!preview.src||preview.src==='about:blank')preview.src=$('editPage').value;loadContentList();});
 
  db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){ $('dashboard').classList.add('hidden');$('loginCard').classList.remove('hidden');$('signOut').classList.add('hidden');}});verifySession();
 })();
