@@ -120,7 +120,7 @@ async function loadHeaderPhotos(){
   return photos;
 }
 
-$('uploadHeaderPhotos').addEventListener('click',async()=>{
+window.uploadHeaderPhotosNow = async function(){
   try{
     const files=[...$('headerPhotos').files];
 
