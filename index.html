@@ -278,4 +278,78 @@ renderFranchisePage();
 <script src="supabase-integration.js"></script>
 <script src="supabase-services.js"></script>
 <script src="site-content.js?v=2"></script>
-</body></html>
+
+<!-- Load homepage header photos from Supabase -->
+<script>
+(async function () {
+  try {
+    const client = window.supabase.createClient(
+      window.HE_SHE_SUPABASE_URL,
+      window.HE_SHE_SUPABASE_PUBLISHABLE_KEY
+    );
+
+    const { data, error } = await client
+      .from('site_content')
+      .select('value')
+      .eq('key', 'index.html::header_slider')
+      .maybeSingle();
+
+    if (error) throw error;
+
+    const photos = data?.value?.images || [];
+    if (!photos.length) return;
+
+    const box = document.querySelector('.slides');
+    const dotsBox = document.getElementById('dots');
+
+    if (!box || !dotsBox) return;
+
+    box.innerHTML = photos.map((url, i) => `
+      <div class="slide ${i === 0 ? 'active' : ''}"
+        style="background-image:url('${url.replace(/'/g, '%27')}')">
+      </div>
+    `).join('');
+
+    dotsBox.innerHTML = photos.map((_, i) => `
+      <button class="${i === 0 ? 'active' : ''}"
+        aria-label="Show slide ${i + 1}"></button>
+    `).join('');
+
+    const slides = [...box.querySelectorAll('.slide')];
+    const dots = [...dotsBox.querySelectorAll('button')];
+    let current = 0;
+
+    function showPhoto(i) {
+      current = (i + slides.length) % slides.length;
+
+      slides.forEach((s, n) =>
+        s.classList.toggle('active', n === current)
+      );
+
+      dots.forEach((d, n) =>
+        d.classList.toggle('active', n === current)
+      );
+    }
+
+    dots.forEach((d, i) =>
+      d.onclick = () => showPhoto(i)
+    );
+
+    document.getElementById('slidePrev').onclick =
+      () => showPhoto(current - 1);
+
+    document.getElementById('slideNext').onclick =
+      () => showPhoto(current + 1);
+
+    if (slides.length > 1) {
+      setInterval(() => showPhoto(current + 1), 5000);
+    }
+
+  } catch (error) {
+    console.error('Header photo loading failed:', error.message);
+  }
+})();
+</script>
+
+</body>
+</html>
